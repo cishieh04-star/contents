@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 不要暫存，確保每次打開都是最新版 -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>國小趣味教學遊戲</title>
+    <!-- LINE 預覽卡片顯示的標題與說明 -->
+    <meta property="og:title" content="國小趣味教學遊戲（數學・國語・英語）">
+    <meta property="og:description" content="點進來選科目和年級，就可以開始玩！">
+    <meta property="og:type" content="website">
+    <style>
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", "Helvetica Neue", Arial, sans-serif;
+            padding: 20px;
+            max-width: 1200px;
+            margin: auto;
+            background-color: #c9d4e0;   /* 淺灰藍背景 */
+            color: #222;
+        }
+        .box {
+            padding: 14px 10px;
+            margin: 10px 0;
+            border-radius: 12px;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            line-height: 1.5;
+        }
+        /* 階層 1：深藍底白字標題 */
+        .header-box {
+            background: #1a2a6c; color: #ffffff;
+            font-size: 1.6em; margin-bottom: 16px;
+        }
+        /* 階層 2：亮黃底黑字副標題 */
+        .category-box {
+            background: #ffd54f; color: #000000;
+            font-size: 1.15em; width: fit-content; margin: 10px auto 20px;
+            padding: 12px 24px;
+        }
+        /* 文字按鈕列：回上一頁、聽說明 */
+        .tools { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+        .tool-btn {
+            font-size: 1.1em; font-weight: bold; padding: 10px 20px;
+            border: none; border-radius: 30px; cursor: pointer;
+            background: #ffffff; color: #1a2a6c; border: 3px solid #1a2a6c;
+            text-decoration: none; font-family: inherit;
+        }
+        /* 階層 3：按鈕 Grid（電腦 4 個一排，手機 2 個一排） */
+        ul {
+            list-style-type: none; padding: 0;
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;
+        }
+        .game-link {
+            background: #1a2a6c; color: #ffffff;
+            font-size: 1.2em; min-height: 90px; height: 100%; margin: 0;
+            cursor: pointer; transition: transform 0.15s;
+        }
+        .game-link:hover { transform: scale(1.03); }
+        .game-link:active { transform: translateY(3px); box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+        .game-link .icon { font-size: 1.6em; margin-right: 8px; }
+        .game-link.soon { background: #6d6d6d; cursor: default; }
+        .game-link.soon small { display: block; font-size: 0.75em; }
+        .opening { background: #2e7d32 !important; }
+        @media (max-width: 768px) {
+            ul { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .game-link { font-size: 1.05em; padding: 12px 6px; }
+            .header-box { font-size: 1.35em; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="box header-box">國小趣味教學遊戲</div>
+    <div class="box category-box">請選擇科目</div>
+    <div class="tools">
+        
+        <button class="tool-btn" onclick="say('請選擇你要玩的科目，點一下就可以進去。')">🔊 聽說明</button>
+    </div>
+
+    <ul id="game-list"></ul>
+
+    <script>
+        // url 留空 "" 的項目會顯示灰色「準備中」，填上網址就會變成可以點的按鈕
+        const games = [
+            {"icon": "🔢", "name": "數學", "url": "math.html"},
+            {"icon": "📖", "name": "國語", "url": "chinese.html"},
+            {"icon": "🔤", "name": "英語", "url": "english.html"}
+        ];
+
+        function say(t) {
+            try {
+                speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(t);
+                u.lang = 'zh-TW'; u.rate = 0.85;
+                speechSynthesis.speak(u);
+            } catch (e) {}
+        }
+
+        const listElement = document.getElementById('game-list');
+        games.forEach((game) => {
+            const li = document.createElement('li');
+            const div = document.createElement('div');
+            const plain = game.name.replace(/<br>/g, ' ');
+            if (!game.url) {
+                div.className = 'box game-link soon';
+                div.innerHTML = (game.icon ? '<span class="icon">' + game.icon + '</span>' : '') + '<span>' + game.name + '<small>（準備中）</small></span>';
+                div.onclick = () => say(plain + '，還在準備中');
+            } else {
+                div.className = 'box game-link';
+                div.innerHTML = (game.icon ? '<span class="icon">' + game.icon + '</span>' : '') + '<span>' + game.name + '</span>';
+                div.onclick = () => {
+                    div.classList.add('opening');
+                    say(plain);
+                    // 外部網址加上「現在時間」當版本號，確保每次都是最新版
+                    let target = game.url;
+                    if (/^https?:/.test(target)) {
+                        target = target.split('?')[0] + '?v=' + Date.now();
+                    }
+                    setTimeout(() => { location.href = target; }, 700);
+                };
+            }
+            li.appendChild(div);
+            listElement.appendChild(li);
+        });
+
+        // 從遊戲按「上一頁」回來時，重新整理並恢復按鈕顏色
+        window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+    </script>
+</body>
+</html>
