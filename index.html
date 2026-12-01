@@ -81,10 +81,7 @@
 
     <div class="box header-box">國小趣味教學遊戲</div>
     <div class="box category-box">請選擇科目</div>
-    <div class="tools">
-        
-        <button class="tool-btn" onclick="say('請選擇你要玩的科目，點一下就可以進去。')">🔊 聽說明</button>
-    </div>
+    
 
     <ul id="game-list"></ul>
 
@@ -96,37 +93,25 @@
             {"icon": "🔤", "name": "英語", "url": "english.html", "color": "#2f6fd0"}
         ];
 
-        function say(t) {
-            try {
-                speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(t);
-                u.lang = 'zh-TW'; u.rate = 0.85;
-                speechSynthesis.speak(u);
-            } catch (e) {}
-        }
-
         const listElement = document.getElementById('game-list');
         games.forEach((game) => {
             const li = document.createElement('li');
             const div = document.createElement('div');
-            const plain = game.name.replace(/<br>/g, ' ');
             if (!game.url) {
                 div.className = 'box game-link soon';
                 div.innerHTML = (game.icon ? '<span class="icon">' + game.icon + '</span>' : '') + '<span>' + game.name + '<small>（準備中）</small></span>';
-                div.onclick = () => say(plain + '，還在準備中');
             } else {
                 div.className = 'box game-link';
                 if (game.color) div.style.background = game.color;
                 div.innerHTML = (game.icon ? '<span class="icon">' + game.icon + '</span>' : '') + '<span>' + game.name + '</span>';
                 div.onclick = () => {
                     div.classList.add('opening');
-                    say(plain);
                     // 外部網址加上「現在時間」當版本號，確保每次都是最新版
                     let target = game.url;
                     if (/^https?:/.test(target)) {
                         target = target.split('?')[0] + '?v=' + Date.now();
                     }
-                    setTimeout(() => { location.href = target; }, 700);
+                    location.href = target;
                 };
             }
             li.appendChild(div);
