@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 不要暫存，確保每次打開都是最新版 -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <!-- 這個群組是用 group-template.html 做出來的 -->
+    <!--
+    ==========================================================
+      （範本說明） —— 想做新的群組時：
+      1. 把這個檔案複製一份，改成新檔名（例如 bible.html），只能用英文、數字、- 或 _
+      2. 改下面標了「★ 改這裡」的 4 個地方
+      3. 上傳到 contents 後，網址就是
+         https://cishieh04-star.github.io/contents/新檔名.html
+      （範本本身不用動，留著下次再複製）
+    ==========================================================
+    -->
+    <!-- ★ 改這裡 1：網頁標題（瀏覽器分頁上顯示的字） -->
+    <title>聖經學習園地</title>
+    <!-- ★ 改這裡 2：LINE 預覽卡片顯示的標題與說明 -->
+    <meta property="og:title" content="聖經學習園地">
+    <meta property="og:description" content="聖經輕鬆記影片、兒童主日學互動遊戲、聖經記憶拼圖遊戲">
+    <meta property="og:type" content="website">
+    <style>
+        :root { --btn: #1a2a6c; }
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", "Helvetica Neue", Arial, sans-serif;
+            padding: 20px;
+            max-width: 1200px;
+            margin: auto;
+            background-color: #c9d4e0;   /* 淺灰藍背景 */
+            color: #222;
+        }
+        .box {
+            padding: 14px 10px;
+            margin: 10px 0;
+            border-radius: 12px;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            line-height: 1.5;
+        }
+        /* 階層 1：深藍底白字標題 */
+        .header-box {
+            background: #1a2a6c; color: #ffffff;
+            font-size: 1.6em; margin-bottom: 16px;
+        }
+        /* 階層 2：亮黃底黑字副標題 */
+        .category-box {
+            background: #ffd54f; color: #000000;
+            font-size: 1.15em; width: fit-content; margin: 10px auto 20px;
+            padding: 12px 24px;
+        }
+        /* 文字按鈕列：回上一頁、聽說明 */
+        .tools { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+        .tool-btn {
+            font-size: 1.1em; font-weight: bold; padding: 10px 20px;
+            border: none; border-radius: 30px; cursor: pointer;
+            background: #ffffff; color: #1a2a6c; border: 3px solid #1a2a6c;
+            text-decoration: none; font-family: inherit;
+        }
+        /* 階層 3：按鈕 Grid（電腦 4 個一排，手機 2 個一排） */
+        ul {
+            list-style-type: none; padding: 0;
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;
+        }
+        .game-link {
+            background: var(--btn); color: #ffffff;
+            font-size: 1.2em; min-height: 90px; height: 100%; margin: 0;
+            cursor: pointer; transition: transform 0.15s;
+        }
+        .game-link:hover { transform: scale(1.03); }
+        .game-link:active { transform: translateY(3px); box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+        .game-link span { text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+        .game-link .icon { font-size: 1.6em; margin-right: 8px; }
+        .game-link.soon { background: #6d6d6d; cursor: default; }
+        .game-link.soon small { display: block; font-size: 0.75em; }
+        .opening { background: #2e7d32 !important; }
+        @media (max-width: 768px) {
+            ul { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .game-link { font-size: 1.05em; padding: 12px 6px; }
+            .header-box { font-size: 1.35em; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="box header-box" id="page-title"></div>
+    <div class="box category-box" id="page-sub"></div>
+    <div class="tools" id="tools"></div>
+
+    <ul id="game-list"></ul>
+
+    <script>
+        // ============================================================
+        // ★ 改這裡 3：這個群組的設定（只要改引號裡面的字）
+        // ============================================================
+        const 設定 = {
+            標題: "聖經學習園地",
+            副標題: "請選擇項目",
+            回上一頁網址: "",        // 留空 "" 就不顯示「回上一頁」
+            回上一頁文字: "回上一頁",
+            按鈕顏色: "#1a2a6c"                // 全部按鈕的預設顏色
+        };
+
+        // ============================================================
+        // ★ 改這裡 4：按鈕清單（一行一個按鈕）
+        //   name ：按鈕上的字，想換行就加 <br>
+        //   url  ：要打開的網址；留空 "" 會變成灰色「準備中」
+        //   icon ：（可省略）按鈕前面的小圖示
+        //   color：（可省略）只改這一個按鈕的顏色
+        //   要加按鈕：複製一行貼在下面，記得每行最後要有逗號
+        // ============================================================
+        const games = [
+            {"icon": "🎬", "name": "聖經輕鬆記<br>影片目錄", "url": "https://cishieh04-star.github.io/bible-easy-remember/", "color": "#6a4c93"},
+            {"icon": "🧒", "name": "兒童主日學<br>互動遊戲", "url": "https://cishieh04-star.github.io/childrens-sunday-school/", "color": "#d35400"},
+            {"icon": "🧩", "name": "大腦喜歡<br>這樣記神的話", "url": "https://cishieh04-star.github.io/bible-game/", "color": "#2e7d32"}
+        ];
+
+        // ===== 以下不用改 =====
+        document.getElementById('page-title').innerHTML = 設定.標題;
+        document.getElementById('page-sub').innerHTML = 設定.副標題;
+        document.documentElement.style.setProperty('--btn', 設定.按鈕顏色);
+        if (設定.回上一頁網址) {
+            document.getElementById('tools').innerHTML = '<a class="tool-btn" href="' + 設定.回上一頁網址 + '">⬅ ' + 設定.回上一頁文字 + '</a>';
+        }
+
+        const listElement = document.getElementById('game-list');
+        games.forEach((game) => {
+            const li = document.createElement('li');
+            const div = document.createElement('div');
+            if (!game.url) {
+                div.className = 'box game-link soon';
+                div.innerHTML = (game.icon ? '<span class="icon">' + game.icon + '</span>' : '') + '<span>' + game.name + '<small>（準備中）</small></span>';
+            } else {
+                div.className = 'box game-link';
+                if (game.color) div.style.background = game.color;
+                div.innerHTML = (game.icon ? '<span class="icon">' + game.icon + '</span>' : '') + '<span>' + game.name + '</span>';
+                div.onclick = () => {
+                    div.classList.add('opening');
+                    // 外部網址加上「現在時間」當版本號，確保每次都是最新版
+                    let target = game.url;
+                    if (/^https?:/.test(target)) {
+                        target = target.split('?')[0] + '?v=' + Date.now();
+                    }
+                    location.href = target;
+                };
+            }
+            li.appendChild(div);
+            listElement.appendChild(li);
+        });
+
+        // 從其他頁按「上一頁」回來時，重新整理並恢復按鈕顏色
+        window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+    </script>
+</body>
+</html>
