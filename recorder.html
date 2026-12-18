@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>刊物錄音小工具</title>
+<meta name="robots" content="noindex">
+<style>
+body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#f4fafa;color:#22313a;margin:0;padding:20px;font-size:18px;line-height:1.7}
+.box{max-width:760px;margin:0 auto;background:#fff;border-radius:20px;padding:24px;box-shadow:0 8px 24px rgba(20,70,80,.1)}
+h1{font-size:1.5em;color:#1f6f78;margin:0 0 6px}
+label{display:block;font-weight:700;margin:18px 0 6px}
+input,select{width:100%;box-sizing:border-box;font-size:17px;padding:10px 12px;border:2px solid #c9d6da;border-radius:12px;font-family:inherit}
+.pages label{display:flex;align-items:center;gap:10px;font-weight:500;margin:6px 0;padding:6px 8px;border-radius:10px}
+.pages label:nth-child(odd){background:#f6fafb}
+.pages .grp{font-weight:900;color:#1f6f78;margin:14px 0 4px}
+.st{margin-left:auto;font-size:.8em;white-space:nowrap;padding:2px 10px;border-radius:999px}
+.st.ok{background:#e4f4e8;color:#3c8c5a}.st.old{background:#fde9e3;color:#b4432c}.st.none{background:#fff4dc;color:#a8740f}.st.na{background:#eee;color:#888}
+.small{font-size:.85em;padding:8px 14px}
+.rem{display:flex!important;align-items:center;gap:8px;font-weight:500!important}.rem input{width:auto;transform:scale(1.3)}
+.pages input{width:auto;transform:scale(1.4)}
+button{font-size:18px;font-weight:700;border:none;border-radius:14px;padding:14px 22px;cursor:pointer;font-family:inherit;margin:6px 6px 0 0}
+.go{background:#e2674f;color:#fff}.try{background:#e2f3f4;color:#1f6f78;border:2px solid #1f6f78}
+.note{background:#fff4dc;border-radius:14px;padding:12px 16px;margin:14px 0;font-size:.92em}
+#log{background:#17323a;color:#d8f1f3;border-radius:14px;padding:14px;margin-top:18px;font-size:14px;max-height:340px;overflow:auto;white-space:pre-wrap}
+.bar{height:16px;background:#dcebec;border-radius:10px;overflow:hidden;margin-top:14px}.bar div{height:100%;width:0;background:#3c8c5a;transition:width .3s}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🎙️ 刊物錄音小工具（Google WaveNet／Chirp）</h1>
+  <div>把刊物的每一段文字，用 Google 的聲音錄成 MP3，打包成一個 zip 檔下載，再傳給 Claude。</div>
+  <div class="note">📌 這個網頁會<b>自動讀取</b>「健康好文、財經好懂、蒙恩靈糧」的首頁清單，新刊物上架就會出現在下面，<b>不用再下載新版</b>。<br>🔒 金鑰只會送到 Google；勾選「記住」的話，只存在<b>這台裝置的這個瀏覽器</b>裡。請只在自己的電腦或手機上勾選。</div>
+
+  <label>① 貼上你的 Google Cloud API 金鑰</label>
+  <input id="key" type="password" placeholder="AIza 開頭的一串字" autocomplete="off">
+  <label class="rem"><input type="checkbox" id="remember"> 在這台裝置記住金鑰（下次不用再貼）</label>
+
+  <label>② 選聲音</label>
+  <select id="voice">
+    <option value="cmn-CN-Chirp3-HD-Aoede">Chirp 3 HD・女聲 Aoede（最自然，大陸口音）</option>
+    <option value="cmn-TW-Wavenet-A">WaveNet・台灣國語・女聲 A（台灣口音）</option>
+    <option value="cmn-TW-Wavenet-B">台灣國語・男聲 B</option>
+    <option value="cmn-TW-Wavenet-C">台灣國語・男聲 C</option>
+  </select>
+  <button class="try" onclick="tryVoice()">🔊 先試聽這個聲音</button>
+
+  <label>③ 勾選要錄音的刊物</label>
+  <div><button class="try small" onclick="pickNeed()">✔ 勾選所有「需要錄音」的</button><button class="try small" onclick="pickNone()">✖ 全部取消</button></div>
+  <div class="note" style="margin-top:10px">🟢 已錄好　🔴 文字改過，需要重錄　🟡 還沒錄音</div>
+  <div class="pages" id="pages">讀取刊物清單中…</div>
+
+  <button class="go" onclick="run()">🎙️ 開始錄音並打包下載</button>
+  <div class="bar"><div id="bar"></div></div>
+  <div id="log">準備好了。錄完後請把下載的 audio.zip 傳給 Claude。</div>
+</div>
+
+<script>
+const SITE = 'https://cishieh04-star.github.io/';
+const CATS = [['health', '健康好文'], ['ecofins', '財經好懂'], ['hope', '蒙恩靈糧']];
+const box = document.getElementById('pages');
+const VNAME = { 'cmn-CN-Chirp3-HD-Aoede': 'Aoede', 'cmn-TW-Wavenet-A': 'WaveNet A', 'cmn-TW-Wavenet-B': 'WaveNet B', 'cmn-TW-Wavenet-C': 'WaveNet C' };
+async function loadPages(){
+  box.innerHTML = '';
+  for (const [repo, cname] of CATS){
+    let list = [];
+    try {
+      const html = await (await fetch(SITE + repo + '/index.html', { cache: 'no-cache' })).text();
+      const re = /name:\s*"([^"]+)"\s*,\s*file:\s*"([^"]+)\.html"/g; let m;
+      while ((m = re.exec(html))) list.push([m[2], m[1]]);
+    } catch (e){ log('❌ 讀不到 ' + cname + ' 的清單'); continue; }
+    box.insertAdjacentHTML('beforeend', `<div class="grp">📂 ${cname}</div>`);
+    for (const [slug, name] of list){
+      const id = 'p_' + repo + '_' + slug;
+      box.insertAdjacentHTML('beforeend', `<label><input type="checkbox" value="${repo}/${slug}" id="${id}"> ${name}<span class="st" id="s_${id}">…</span></label>`);
+      checkStatus(repo, slug, id);
+    }
+  }
+}
+async function checkStatus(repo, slug, id){
+  const st = document.getElementById('s_' + id), cb = document.getElementById(id);
+  try {
+    const html = await (await fetch(SITE + repo + '/' + slug + '.html', { cache: 'no-cache' })).text();
+    if (!/audio\s*:\s*'audio\//.test(html)){ st.textContent = '這篇不用錄音'; st.className = 'st na'; cb.disabled = true; return; }
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const hs = [...doc.querySelectorAll('.rd')].map(el => hashText(el.getAttribute('data-say') || el.textContent));
+    const r = await fetch(SITE + repo + '/audio/' + slug + '/list.json', { cache: 'no-cache' });
+    if (!r.ok){ st.textContent = '🟡 還沒錄音'; st.className = 'st none'; cb.dataset.need = 1; return; }
+    const j = await r.json();
+    const ok = hs.length === j.hash.length && hs.every((h, i) => h === j.hash[i]);
+    if (ok){ st.textContent = '🟢 已錄好（' + (VNAME[j.voice] || j.voice) + '）'; st.className = 'st ok'; }
+    else { st.textContent = '🔴 需要重錄'; st.className = 'st old'; cb.dataset.need = 1; }
+  } catch (e){ st.textContent = '讀取失敗'; st.className = 'st na'; }
+}
+function pickNeed(){ document.querySelectorAll('.pages input').forEach(c => c.checked = !!c.dataset.need); }
+function pickNone(){ document.querySelectorAll('.pages input').forEach(c => c.checked = false); }
+/* 記住金鑰與聲音（只存在這台裝置的瀏覽器） */
+const keyEl = document.getElementById('key'), remEl = document.getElementById('remember'), voiceEl = document.getElementById('voice');
+try {
+  const k = localStorage.getItem('ttsKey'); if (k){ keyEl.value = k; remEl.checked = true; }
+  const v = localStorage.getItem('ttsVoice'); if (v) voiceEl.value = v;
+} catch (e){}
+function saveKey(){ try { if (remEl.checked && keyEl.value.trim()) localStorage.setItem('ttsKey', keyEl.value.trim()); else localStorage.removeItem('ttsKey'); } catch (e){} }
+remEl.onchange = saveKey; keyEl.onchange = saveKey;
+voiceEl.onchange = () => { try { localStorage.setItem('ttsVoice', voiceEl.value); } catch (e){} };
+const logEl = document.getElementById('log');
+function log(t){ logEl.textContent += '\n' + t; logEl.scrollTop = 1e9; }
+
+/* 和 speak.js 相同的文字比對方式 */
+function hashText(t){ t = String(t || '').replace(/\s+/g, ''); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }
+/* 給 WaveNet 唸的文字：去掉表情符號 */
+function forTTS(t){ return String(t || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim(); }
+
+async function synth(text){
+  const key = document.getElementById('key').value.trim();
+  if (!key) throw new Error('請先貼上 API 金鑰');
+  const name = document.getElementById('voice').value, lang = name.split('-').slice(0, 2).join('-');
+  const call = cfg => fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ input: { text }, voice: { languageCode: lang, name }, audioConfig: cfg })
+  });
+  let r = await call({ audioEncoding: 'MP3', speakingRate: 0.9 });
+  if (r.status === 400) r = await call({ audioEncoding: 'MP3' });   // 有些聲音不支援調速度，就用原本的速度
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+  return Uint8Array.from(atob(j.audioContent), c => c.charCodeAt(0));
+}
+async function tryVoice(){
+  try { const mp3 = await synth('你好，這是刊物的朗讀聲音。願主賜你健康平安。'); new Audio(URL.createObjectURL(new Blob([mp3], { type: 'audio/mpeg' }))).play(); log('✅ 試聽成功'); }
+  catch (e){ log('❌ 試聽失敗：' + e.message + hint(e.message)); }
+}
+function hint(m){
+  if (/API key not valid|API_KEY_INVALID/i.test(m)) return '\n→ 金鑰不對，請重新複製一次。';
+  if (/has not been used|disabled|SERVICE_DISABLED/i.test(m)) return '\n→ 請到 Google Cloud 開啟「Cloud Text-to-Speech API」。';
+  if (/referer|referrer/i.test(m)) return '\n→ 金鑰有限制網站來源，請在金鑰設定裡暫時改成「無」，或改用沒有限制的金鑰。';
+  if (/billing/i.test(m)) return '\n→ 請到 Google Cloud 開啟付款（帳單）功能。';
+  return '';
+}
+
+/* ---- 簡單 zip（不壓縮，mp3 本來就壓縮過了） ---- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files){
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files){
+    const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((a, b) => a + b.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+
+async function run(){
+  const slugs = [...document.querySelectorAll('.pages input:checked')].map(x => x.value);
+  if (!slugs.length){ log('請至少勾選一份刊物'); return; }
+  const files = []; let total = 0, done = 0, chars = 0; const jobs = [];
+  logEl.textContent = '讀取刊物中…';
+  for (const slug of slugs){
+    try {
+      const [repo, page] = slug.split('/');
+      const res = await fetch(SITE + repo + '/' + page + '.html', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('網頁還沒準備好（' + res.status + '）');
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const els = [...doc.querySelectorAll('.rd')];
+      const items = els.map(el => el.getAttribute('data-say') || el.textContent);
+      jobs.push({ slug, repo, page, items }); total += items.length; chars += items.reduce((a, t) => a + forTTS(t).length, 0);
+      log(`📄 ${slug}：${items.length} 段`);
+    } catch (e){ log(`❌ 讀不到 ${slug}.html：${e.message}`); }
+  }
+  log(`總共 ${total} 段，約 ${chars} 字（WaveNet 每月前 100 萬字免費）`);
+  for (const job of jobs){
+    const list = { voice: document.getElementById('voice').value, files: [], hash: [] };
+    for (let i = 0; i < job.items.length; i++){
+      const name = String(i).padStart(3, '0') + '.mp3', text = forTTS(job.items[i]);
+      try {
+        if (!text) throw new Error('空白');
+        let mp3;
+        try { mp3 = await synth(text); } catch (e1){ if (/API key|SERVICE_DISABLED|billing|referer/i.test(e1.message)) throw e1; await new Promise(r => setTimeout(r, 1500)); mp3 = await synth(text); }
+        files.push({ name: `${job.repo}/audio/${job.page}/${name}`, data: mp3 });
+        list.files[i] = name; list.hash[i] = hashText(job.items[i]);
+      } catch (e){
+        list.files[i] = null; list.hash[i] = null;
+        log(`⚠️ ${job.slug} 第 ${i + 1} 段失敗：${e.message}${hint(e.message)}`);
+        if (/API key|SERVICE_DISABLED|billing|referer/i.test(e.message)) return;
+      }
+      done++; document.getElementById('bar').style.width = (done / total * 100) + '%';
+    }
+    files.push({ name: `${job.repo}/audio/${job.page}/list.json`, data: new TextEncoder().encode(JSON.stringify(list)) });
+    log(list.files.includes(null) ? `⚠️ ${job.slug} 有段落沒錄成功，可以等一下再錄一次` : `✅ ${job.slug} 錄好了`);
+  }
+  if (!files.some(f => /\.mp3$/.test(f.name))){
+    log('❌ 沒有錄到任何聲音，所以這次不下載。請看上面的訊息：如果寫「讀不到」，代表刊物網頁還沒更新好，請過 3～5 分鐘再按一次；如果是金鑰的問題，請照提示處理。');
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(makeZip(files)); a.download = 'audio.zip'; a.click();
+  log('🎉 完成！已下載 audio.zip，請把這個檔案傳給 Claude。');
+}
+loadPages();
+</script>
+</body>
+</html>
